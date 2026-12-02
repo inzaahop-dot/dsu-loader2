@@ -226,12 +226,14 @@ public class MainActivity extends Activity {
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(17), dp(16), dp(17), dp(17));
-        MaterialCardView card = cardView(gradient);
-        card.addView(body);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(gradient ? panel2 : panel);
+        shape.setCornerRadius(dp(21));
+        shape.setStroke(dp(1), Color.rgb(43, 62, 96));
+        body.setBackground(shape);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, dp(5), 0, dp(7));
-        card.setLayoutParams(p);
-        body.setTag(card);
+        body.setLayoutParams(p);
         return body;
     }
 
