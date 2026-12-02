@@ -2,6 +2,7 @@ package com.example.dsulauncher;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -9,238 +10,334 @@ import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.text.InputType;
 import android.view.View;
-import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.DynamicColors;
+
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * Оболочка над DSU (Dynamic System Updates). Нужен root.
- * Запускает установку образа GSI через com.android.dynsystem и управляет им через gsi_tool.
+ * DSU-only manager. Root commands are fixed and allow-listed:
+ * no arbitrary shell, no writes to boot/system/vendor and no persistent DSU enable.
  */
 public class MainActivity extends Activity {
+    private static final int PICK_GSI = 10;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
-    private static final int PICK = 1;
-
-    private EditText path, sysSize, dataMb, custom;
-    private CheckBox enableAfter;
-    private TextView out;
-    private ScrollView outScroll;
-
-    @Override
-    protected void onCreate(Bundle b) {
-        super.onCreate(b);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24, 24, 24, 24);
-
-        root.addView(label("Образ GSI (.img / .img.gz / .img.xz):"));
-        path = edit("/sdcard/Download/system.img", false);
-        root.addView(path);
-        root.addView(button("Выбрать файл…", new View.OnClickListener() {
-            public void onClick(View v) { pick(); }
-        }));
-
-        root.addView(label("Размер system в байтах (пусто = размер файла; для .gz/.xz укажи размер распакованного):"));
-        sysSize = edit("", true);
-        root.addView(sysSize);
-
-        root.addView(label("Размер userdata для DSU, МБ:"));
-        dataMb = edit("2048", true);
-        root.addView(dataMb);
-
-        enableAfter = new CheckBox(this);
-        enableAfter.setText("Включить DSU сразу после установки");
-        root.addView(enableAfter);
-
-        root.addView(button("УСТАНОВИТЬ DSU", new View.OnClickListener() {
-            public void onClick(View v) { install(); }
-        }));
-        root.addView(button("Статус + свободное место", new View.OnClickListener() {
-            public void onClick(View v) { sh("gsi_tool status; df -h /data"); }
-        }));
-        root.addView(button("Включить на ОДНУ загрузку (gsi_tool enable -s)", new View.OnClickListener() {
-            public void onClick(View v) { sh("gsi_tool enable -s"); }
-        }));
-        root.addView(button("Включить постоянно (gsi_tool enable)", new View.OnClickListener() {
-            public void onClick(View v) { sh("gsi_tool enable"); }
-        }));
-        root.addView(button("Выключить DSU (gsi_tool disable)", new View.OnClickListener() {
-            public void onClick(View v) { sh("gsi_tool disable"); }
-        }));
-        root.addView(button("Удалить образ DSU (gsi_tool wipe)", new View.OnClickListener() {
-            public void onClick(View v) { sh("gsi_tool wipe"); }
-        }));
-        root.addView(button("Лог DSU", new View.OnClickListener() {
-            public void onClick(View v) {
-                sh("logcat -d | grep -iE 'DynamicSystem|dynsystem|DynSystem|gsid|snapuserd|fiemap|image_manager' | tail -60");
-            }
-        }));
-        root.addView(button("Перезагрузить телефон", new View.OnClickListener() {
-            public void onClick(View v) { confirmReboot(); }
-        }));
-
-        root.addView(label("Своя команда (выполняется от root):"));
-        custom = edit("", false);
-        root.addView(custom);
-        root.addView(button("Выполнить", new View.OnClickListener() {
-            public void onClick(View v) {
-                String c = custom.getText().toString().trim();
-                if (!c.isEmpty()) sh(c);
-            }
-        }));
-
-        out = new TextView(this);
-        out.setTypeface(Typeface.MONOSPACE);
-        out.setTextSize(12);
-        out.setTextIsSelectable(true);
-        out.setText("Готово. Нужен root (su).\n");
-        root.addView(out);
-
-        outScroll = new ScrollView(this);
-        outScroll.addView(root);
-        setContentView(outScroll);
-    }
-
-    // ---------- UI helpers ----------
-
-    private TextView label(String s) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setPadding(0, 20, 0, 4);
-        return t;
-    }
-
-    private EditText edit(String text, boolean number) {
-        EditText e = new EditText(this);
-        e.setText(text);
-        e.setSingleLine(true);
-        if (number) e.setInputType(InputType.TYPE_CLASS_NUMBER);
-        return e;
-    }
-
-    private Button button(String text, View.OnClickListener l) {
-        Button bt = new Button(this);
-        bt.setText(text);
-        bt.setAllCaps(false);
-        bt.setOnClickListener(l);
-        return bt;
-    }
-
-    private void append(final String s) {
-        out.append(s);
-        outScroll.post(new Runnable() {
-            public void run() { outScroll.fullScroll(View.FOCUS_DOWN); }
-        });
-    }
-
-    // ---------- file picker ----------
-
-    private void pick() {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("*/*");
-        startActivityForResult(i, PICK);
-    }
+    private EditText imagePath;
+    private EditText systemSize;
+    private EditText userdataMb;
+    private TextView output;
+    private ScrollView scroll;
 
     @Override
-    protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req != PICK || res != RESULT_OK || data == null || data.getData() == null) return;
-        String p = uriToPath(data.getData());
-        if (p == null) {
-            append("Не удалось определить путь. Впиши путь вручную.\n");
-        } else {
-            path.setText(p);
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        DynamicColors.applyToActivityIfAvailable(this);
+        setContentView(buildUi());
+        append("Готово. Для DSU-команд потребуется подтверждение root в Magisk.\n");
+    }
+
+    private View buildUi() {
+        scroll = new ScrollView(this);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(20), dp(24), dp(20), dp(24));
+        scroll.addView(page);
+
+        TextView title = new TextView(this);
+        title.setText("POVA DSU Manager");
+        title.setTextSize(28);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        page.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("TECNO POVA 5 • Android 14 • HiOS 14");
+        subtitle.setTextSize(14);
+        page.addView(subtitle);
+
+        page.addView(deviceCard());
+
+        LinearLayout imageCard = card("GSI-образ");
+        imagePath = edit("/sdcard/Download/system.img", false);
+        imagePath.setHint("Путь к .img / .img.gz / .img.xz");
+        imageCard.addView(imagePath);
+        imageCard.addView(actionButton("Выбрать файл", v -> pickImage(), false));
+
+        systemSize = edit("", true);
+        systemSize.setHint("Размер system в байтах (необязательно)");
+        imageCard.addView(systemSize);
+
+        userdataMb = edit("2048", true);
+        userdataMb.setHint("Размер userdata, МБ (512–8192)");
+        imageCard.addView(userdataMb);
+
+        imageCard.addView(actionButton("Проверить образ и место", v -> validateImage(), false));
+        imageCard.addView(actionButton("УСТАНОВИТЬ DSU", v -> installDsu(), true));
+        page.addView(wrapCard(imageCard));
+
+        LinearLayout controls = card("Управление DSU");
+        controls.addView(actionButton("Статус DSU и свободное место", v ->
+                runRoot("gsi_tool status; df -h /data"), false));
+        controls.addView(actionButton("Включить на одну загрузку", v -> confirm(
+                "Включить установленный DSU только на следующую загрузку?",
+                () -> runRoot("gsi_tool enable -s")), true));
+        controls.addView(actionButton("Выключить DSU", v -> confirm(
+                "Отключить DSU? Основная HiOS не изменяется.",
+                () -> runRoot("gsi_tool disable")), false));
+        controls.addView(actionButton("Удалить данные DSU", v -> confirm(
+                "Удалить установленный DSU-образ и его данные? Это действие относится только к DSU.",
+                () -> runRoot("gsi_tool wipe")), false));
+        controls.addView(actionButton("Лог DSU", v -> runRoot(
+                "logcat -d | grep -iE 'DynamicSystem|dynsystem|gsid|snapuserd|image_manager' | tail -60"),
+                false));
+        page.addView(wrapCard(controls));
+
+        LinearLayout safety = card("Безопасность");
+        TextView safetyText = new TextView(this);
+        safetyText.setText("Приложение не содержит произвольной root-команды, не включает DSU " +
+                "постоянно и не выполняет запись в boot, system, vendor, vbmeta или слоты. " +
+                "Перезагрузку выполняй вручную после системного уведомления DSU.");
+        safetyText.setTextSize(13);
+        safety.addView(safetyText);
+        page.addView(wrapCard(safety));
+
+        LinearLayout logCard = card("Журнал");
+        output = new TextView(this);
+        output.setTypeface(Typeface.MONOSPACE);
+        output.setTextSize(12);
+        output.setTextIsSelectable(true);
+        logCard.addView(output);
+        page.addView(wrapCard(logCard));
+
+        return scroll;
+    }
+
+    private View deviceCard() {
+        LinearLayout content = card("Профиль устройства");
+        addLine(content, "Модель", "TECNO POVA 5 (TECNO-LH7n)");
+        addLine(content, "Платформа", "MediaTek MT6789");
+        addLine(content, "Android / SDK", "14 / 34");
+        addLine(content, "Архитектура", "arm64-v8a");
+        addLine(content, "Treble / Dynamic partitions", "Да / Да");
+        addLine(content, "Активный слот", "_a");
+        return wrapCard(content);
+    }
+
+    private LinearLayout card(String heading) {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(14), dp(16), dp(16));
+        TextView h = new TextView(this);
+        h.setText(heading);
+        h.setTextSize(18);
+        h.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        content.addView(h);
+        return content;
+    }
+
+    private View wrapCard(View child) {
+        MaterialCardView card = new MaterialCardView(this);
+        card.setRadius(dp(20));
+        card.setCardElevation(dp(1));
+        card.setUseCompatPadding(true);
+        card.addView(child);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(10), 0, dp(4));
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    private void addLine(LinearLayout parent, String key, String value) {
+        TextView line = new TextView(this);
+        line.setText(key + ": " + value);
+        line.setTextSize(14);
+        line.setPadding(0, dp(3), 0, dp(3));
+        parent.addView(line);
+    }
+
+    private EditText edit(String value, boolean numeric) {
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setText(value);
+        if (numeric) field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        return field;
+    }
+
+    private MaterialButton actionButton(String text, View.OnClickListener listener, boolean primary) {
+        MaterialButton button = new MaterialButton(this);
+        button.setText(text);
+        button.setAllCaps(false);
+        button.setOnClickListener(listener);
+        if (!primary) button.setStrokeWidth(dp(1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(6);
+        button.setLayoutParams(lp);
+        return button;
+    }
+
+    private void pickImage() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, PICK_GSI);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_GSI || result != RESULT_OK || data == null || data.getData() == null) return;
+        String path = documentUriToPath(data.getData());
+        if (path == null) {
+            append("Не удалось получить прямой путь к файлу. Скопируй GSI в /sdcard/Download и укажи путь вручную.\n");
+            return;
         }
+        imagePath.setText(path);
     }
 
-    /** Преобразует document-URI хранилища в обычный путь (внутренняя память и флешки). */
-    private String uriToPath(Uri u) {
+    private String documentUriToPath(Uri uri) {
         try {
-            String id = DocumentsContract.getDocumentId(u);
+            String id = DocumentsContract.getDocumentId(uri);
             if (id.startsWith("raw:")) return id.substring(4);
-            int c = id.indexOf(':');
-            if (c < 0) return null;
-            String vol = id.substring(0, c);
-            String rel = id.substring(c + 1);
-            if (vol.equals("primary")) return "/storage/emulated/0/" + rel;
-            if (vol.equals("msf") || vol.equals("document")) return null;
-            return "/storage/" + vol + "/" + rel;
-        } catch (Exception e) {
+            int separator = id.indexOf(':');
+            if (separator < 0) return null;
+            String volume = id.substring(0, separator);
+            String relative = id.substring(separator + 1);
+            if ("primary".equals(volume)) return "/storage/emulated/0/" + relative;
+            return null;
+        } catch (Exception ignored) {
             return null;
         }
     }
 
-    // ---------- DSU ----------
-
-    private void install() {
-        String p = path.getText().toString().trim();
-        if (p.isEmpty()) {
-            append("Укажи путь к образу.\n");
+    private void validateImage() {
+        final String path = imagePath.getText().toString().trim();
+        final String size = systemSize.getText().toString().trim();
+        final long userdata;
+        try {
+            long mb = Long.parseLong(userdataMb.getText().toString().trim());
+            if (mb < 512 || mb > 8192) throw new NumberFormatException();
+            userdata = mb * 1024L * 1024L;
+        } catch (Exception e) {
+            append("Ошибка: userdata должна быть от 512 до 8192 МБ.\n");
             return;
         }
-        String size = sysSize.getText().toString().trim();
-        String sizeExpr = size.isEmpty() ? "$(stat -c %s " + quote(p) + ")" : size;
-
-        long mb = 2048;
-        try { mb = Long.parseLong(dataMb.getText().toString().trim()); } catch (Exception ignored) { }
-        long dataBytes = mb * 1024L * 1024L;
-
-        String cmd = "am start-activity"
-                + " -n com.android.dynsystem/com.android.dynsystem.VerificationActivity"
-                + " -a android.os.image.action.START_INSTALL"
-                + " -d " + quote("file://" + p)
-                + " --el KEY_SYSTEM_SIZE " + sizeExpr
-                + " --el KEY_USERDATA_SIZE " + dataBytes
-                + (enableAfter.isChecked() ? " --ez KEY_ENABLE_WHEN_COMPLETED true" : "");
-        sh(cmd);
-        append("Дальше следи за уведомлением Dynamic System. Ошибки смотри кнопкой «Лог DSU».\n");
+        if (!isAllowedImagePath(path)) {
+            append("Ошибка: выбери локальный .img/.img.gz/.img.xz из общей памяти телефона.\n");
+            return;
+        }
+        if (!size.isEmpty() && !size.matches("[0-9]{1,18}")) {
+            append("Ошибка: размер system должен быть положительным числом в байтах.\n");
+            return;
+        }
+        String command = "test -r " + quote(path) + " && " +
+                "echo 'Файл доступен для чтения' && " +
+                "stat -c 'Размер файла: %s байт' " + quote(path) + " && " +
+                "df -h /data && " +
+                "echo 'userdata DSU: " + userdata + " байт'";
+        runRoot(command);
     }
 
-    private void confirmReboot() {
+    private void installDsu() {
+        final String path = imagePath.getText().toString().trim();
+        final String size = systemSize.getText().toString().trim();
+        final long userdata;
+        try {
+            long mb = Long.parseLong(userdataMb.getText().toString().trim());
+            if (mb < 512 || mb > 8192) throw new NumberFormatException();
+            userdata = mb * 1024L * 1024L;
+        } catch (Exception e) {
+            append("Ошибка: userdata должна быть от 512 до 8192 МБ.\n");
+            return;
+        }
+        if (!isAllowedImagePath(path)) {
+            append("Ошибка: выбери локальный .img/.img.gz/.img.xz из общей памяти телефона.\n");
+            return;
+        }
+        if (!size.isEmpty() && !size.matches("[0-9]{1,18}")) {
+            append("Ошибка: размер system должен быть положительным числом в байтах.\n");
+            return;
+        }
+
+        String systemBytes = size.isEmpty()
+                ? "$(stat -c %s " + quote(path) + ")"
+                : size;
+        String command = "test -r " + quote(path) + " || exit 2; " +
+                "am start-activity -n com.android.dynsystem/com.android.dynsystem.VerificationActivity " +
+                "-a android.os.image.action.START_INSTALL " +
+                "-d " + quote("file://" + path) + " " +
+                "--el KEY_SYSTEM_SIZE " + systemBytes + " " +
+                "--el KEY_USERDATA_SIZE " + userdata;
+        confirm("Запустить штатный установщик DSU для выбранного GSI? " +
+                "Команда передаст образ системному компоненту Android; разделы основной HiOS не прошиваются.",
+                () -> runRoot(command));
+    }
+
+    private boolean isAllowedImagePath(String path) {
+        String lower = path.toLowerCase(Locale.ROOT);
+        boolean storagePath = path.startsWith("/sdcard/") ||
+                path.startsWith("/storage/emulated/0/");
+        boolean image = lower.endsWith(".img") || lower.endsWith(".img.gz") ||
+                lower.endsWith(".img.xz");
+        return storagePath && image && !path.contains("..");
+    }
+
+    private void confirm(String message, Runnable action) {
         new AlertDialog.Builder(this)
-                .setMessage("Перезагрузить телефон? Если включён DSU на одну загрузку, запустится он.")
-                .setPositiveButton("Перезагрузить", new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int w) { sh("reboot"); }
-                })
+                .setMessage(message)
+                .setPositiveButton("Продолжить", (dialog, which) -> action.run())
                 .setNegativeButton("Отмена", null)
                 .show();
     }
 
-    // ---------- shell ----------
-
-    private static String quote(String s) {
-        return "'" + s.replace("'", "'\\''") + "'";
+    private void runRoot(final String command) {
+        append("$ " + command + "\n");
+        executor.execute(() -> {
+            String result;
+            try {
+                Process process = new ProcessBuilder("su", "-c", command)
+                        .redirectErrorStream(true).start();
+                BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+                StringBuilder text = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) text.append(line).append('\n');
+                int code = process.waitFor();
+                result = text + "[exit " + code + "]\n";
+            } catch (Exception error) {
+                result = "Ошибка root-команды: " + error.getMessage() + "\n";
+            }
+            final String outputText = result;
+            runOnUiThread(() -> append(outputText));
+        });
     }
 
-    private void sh(final String cmd) {
-        append("$ " + cmd + "\n");
-        new Thread(new Runnable() {
-            public void run() {
-                String res;
-                try {
-                    Process p = new ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start();
-                    BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
-                    StringBuilder sb = new StringBuilder();
-                    String l;
-                    while ((l = r.readLine()) != null) sb.append(l).append('\n');
-                    int code = p.waitFor();
-                    res = sb.toString() + "[exit " + code + "]\n";
-                } catch (Exception e) {
-                    res = "ОШИБКА: " + e + " (есть ли root?)\n";
-                }
-                final String f = res;
-                runOnUiThread(new Runnable() {
-                    public void run() { append(f); }
-                });
-            }
-        }).start();
+    private static String quote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
+    }
+
+    private void append(String text) {
+        output.append(text);
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    protected void onDestroy() {
+        executor.shutdown();
+        super.onDestroy();
     }
 }
