@@ -67,6 +67,14 @@ public class MainActivity extends Activity {
 
         page.addView(deviceCard());
 
+        LinearLayout repositoryCard = card("GSI Repository");
+        repositoryCard.addView(actionButton("Открыть каталог GSI и загрузки", v ->
+                startActivity(new Intent(this, GsiRepositoryActivity.class)), true));
+        repositoryCard.addView(actionButton("Тема DSU Sideloader на 4PDA", v ->
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://4pda.to/forum/index.php?showtopic=1071413"))), false));
+        page.addView(wrapCard(repositoryCard));
+
         LinearLayout imageCard = card("GSI-образ");
         imagePath = edit("/sdcard/Download/system.img", false);
         imagePath.setHint("Путь к .img / .img.gz / .img.xz");
@@ -82,24 +90,15 @@ public class MainActivity extends Activity {
         imageCard.addView(userdataMb);
 
         imageCard.addView(actionButton("Проверить образ и место", v -> validateImage(), false));
-        imageCard.addView(actionButton("УСТАНОВИТЬ DSU", v -> installDsu(), true));
         page.addView(wrapCard(imageCard));
 
         LinearLayout controls = card("Управление DSU");
-        controls.addView(actionButton("Статус DSU и свободное место", v ->
-                runRoot("gsi_tool status; df -h /data"), false));
-        controls.addView(actionButton("Включить на одну загрузку", v -> confirm(
-                "Включить установленный DSU только на следующую загрузку?",
-                () -> runRoot("gsi_tool enable -s")), true));
-        controls.addView(actionButton("Выключить DSU", v -> confirm(
-                "Отключить DSU? Основная HiOS не изменяется.",
-                () -> runRoot("gsi_tool disable")), false));
-        controls.addView(actionButton("Удалить данные DSU", v -> confirm(
-                "Удалить установленный DSU-образ и его данные? Это действие относится только к DSU.",
-                () -> runRoot("gsi_tool wipe")), false));
-        controls.addView(actionButton("Лог DSU", v -> runRoot(
-                "logcat -d | grep -iE 'DynamicSystem|dynsystem|gsid|snapuserd|image_manager' | tail -60"),
-                false));
+        TextView controlsText = new TextView(this);
+        controlsText.setText("Команды управления DSU временно скрыты: на этом устройстве " +
+                "не подтверждены gsi_tool и системный интерфейс установки. Используй " +
+                "штатный DSU Loader или DSU Sideloader после проверки совместимости образа.");
+        controlsText.setTextSize(13);
+        controls.addView(controlsText);
         page.addView(wrapCard(controls));
 
         LinearLayout safety = card("Безопасность");
