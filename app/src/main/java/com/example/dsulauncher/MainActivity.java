@@ -67,9 +67,9 @@ public class MainActivity extends Activity {
     }
 
     private void homePage() {
-        TextView brand = label("POVA DSU MANAGER", 12, true, blue);
+        TextView brand = label("DSU MANAGER", 12, true, blue);
         content.addView(brand);
-        TextView title = label("Твоя система.\nТвои правила.", 30, true, Color.WHITE);
+        TextView title = label("Управление GSI", 30, true, Color.WHITE);
         title.setPadding(0, dp(7), 0, dp(4));
         content.addView(title);
         content.addView(label("Инструменты для Android GSI", 14, false, muted));
