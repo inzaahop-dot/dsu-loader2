@@ -28,3 +28,12 @@ APK появляется в Artifacts запуска workflow.
 и `gsi_tool`; их доступность и поведение нужно проверить на устройстве.
 Перед установкой убедись, что образ подходит для архитектуры и схемы разделов устройства.
 Этот проект пока не считается проверенным на TECNO POVA 5.
+
+
+## POVA DSU Manager 1.3.0
+
+- Material You dashboard and custom adaptive launcher icon.
+- GSI catalogue pages for Android 13–17, with curated project entries and GitHub Releases downloads.
+- GSI downloads are saved to the public Download folder; the app does not automatically install downloaded images.
+- Android 17 entries are experimental. Compatibility with TECNO POVA 5 must be checked separately.
+- 4PDA links and the unverified `gsi_tool` / DSU install command path are not part of this interface.
