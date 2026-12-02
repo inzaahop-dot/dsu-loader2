@@ -73,6 +73,7 @@ public class MainActivity extends Activity {
         title.setPadding(0, dp(7), 0, dp(4));
         content.addView(title);
         content.addView(label("Инструменты для Android GSI", 14, false, muted));
+        content.addView(actionButton("Открыть системный DSU Loader", true, v -> openSystemDsuLoader()));
         content.addView(space(18));
 
         LinearLayout hero = panelCard(true);
@@ -334,6 +335,20 @@ public class MainActivity extends Activity {
                 }
             });
         }).start();
+    }
+
+    private void openSystemDsuLoader() {
+        Intent dsu = new Intent();
+        dsu.setClassName("com.android.settings", "com.android.settings.development.DSULoader");
+        try {
+            startActivity(dsu);
+        } catch (Exception first) {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
+            } catch (Exception second) {
+                android.widget.Toast.makeText(this, "Системный DSU Loader не найден. Проверь его наличие в настройках разработчика.", android.widget.Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     private void openGsi() {
