@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private LinearLayout content;
     private String current = "home";
+    private TextView rootStatus;
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
@@ -55,6 +56,10 @@ public class MainActivity extends Activity {
     private void showPage(String page) {
         current = page;
         content.removeAllViews();
+        if (root != null && root.getChildCount() > 1) {
+            root.removeViewAt(1);
+            root.addView(bottomNav(), new LinearLayout.LayoutParams(-1, -2));
+        }
         if ("home".equals(page)) homePage();
         else if ("downloads".equals(page)) downloadsPage();
         else if ("profile".equals(page)) profilePage();
@@ -67,7 +72,7 @@ public class MainActivity extends Activity {
         TextView title = label("Твоя система.\nТвои правила.", 30, true, Color.WHITE);
         title.setPadding(0, dp(7), 0, dp(4));
         content.addView(title);
-        content.addView(label("Инструменты для GSI на TECNO POVA 5", 14, false, muted));
+        content.addView(label("Инструменты для Android GSI", 14, false, muted));
         content.addView(space(18));
 
         LinearLayout hero = panelCard(true);
@@ -107,14 +112,15 @@ public class MainActivity extends Activity {
         statusLine(checks, "Каталог GSI и страницы проектов", "ДОСТУПНО", true);
         statusLine(checks, "Загрузка релизов GitHub", "ДОСТУПНО", true);
         statusLine(checks, "Профиль устройства", "ИНФОРМАЦИЯ", true);
-        statusLine(checks, "Управление Root внутри GSI", "НЕ ПОДКЛЮЧЕНО", false);
+        statusLine(checks, "Root в текущей системе", "ПРОВЕРКА…", false);
         statusLine(checks, "Linux VM с собственным ядром", "В РАЗРАБОТКЕ", false);
         statusLine(checks, "Встроенная установка Incy VPN", "НЕ ПОДКЛЮЧЕНО", false);
         TextView note = label("Важно: пункты «не подключено» и «в разработке» пока не являются рабочими функциями. Наличие пункта в меню не означает, что он разблокирован.", 12, false, muted);
         note.setPadding(0, dp(10), 0, 0);
         checks.addView(note);
         content.addView(checks);
-        content.addView(label("POVA DSU Manager • 1.4.0", 11, false, muted));
+        content.addView(label("DSU Manager • 1.5.0", 11, false, muted));
+        checkRootAccess();
     }
 
     private void downloadsPage() {
@@ -172,7 +178,7 @@ public class MainActivity extends Activity {
     }
 
     private void pageHeader(String title, String subtitle) {
-        content.addView(label("POVA DSU MANAGER", 12, true, blue));
+        content.addView(label("DSU MANAGER", 12, true, blue));
         TextView t = label(title, 28, true, Color.WHITE);
         t.setPadding(0, dp(7), 0, dp(5));
         content.addView(t);
@@ -184,7 +190,8 @@ public class MainActivity extends Activity {
         LinearLayout nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setGravity(Gravity.CENTER);
-        nav.setPadding(dp(7), dp(8), dp(7), dp(8));
+        nav.setPadding(dp(10), dp(8), dp(10), dp(8));
+        nav.setClipToPadding(false);
         nav.setBackgroundColor(Color.rgb(14, 22, 39));
         nav.addView(navItem("⌂", "Главная", "home"), new LinearLayout.LayoutParams(0, dp(58), 1));
         nav.addView(navItem("↓", "Загрузки", "downloads"), new LinearLayout.LayoutParams(0, dp(58), 1));
@@ -200,6 +207,9 @@ public class MainActivity extends Activity {
         TextView g = label(glyph, 21, true, current.equals(page) ? blue : muted);
         TextView t = label(name, 10, current.equals(page), current.equals(page) ? Color.WHITE : muted);
         item.addView(g); item.addView(t);
+        item.setClickable(true);
+        item.setFocusable(true);
+        item.setMinimumWidth(0);
         item.setOnClickListener(v -> showPage(page));
         return item;
     }
@@ -289,7 +299,9 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(0, dp(7), 0, dp(7));
         row.addView(label(title, 13, true, Color.WHITE));
-        row.addView(label(status, 10, true, ready ? Color.rgb(105, 213, 160) : Color.rgb(255, 190, 105)));
+        TextView value = label(status, 10, true, ready ? Color.rgb(105, 213, 160) : Color.rgb(255, 190, 105));
+        if ("Root в текущей системе".equals(title)) rootStatus = value;
+        row.addView(value);
         parent.addView(row);
     }
 
