@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
         content.addView(vpn);
         LinearLayout about = panelCard(false);
         about.addView(label("О приложении", 17, true, Color.WHITE));
-        infoLine(about, "Версия", "1.4.0");
+        infoLine(about, "Версия", "1.5.0");
         infoLine(about, "Пакет", "com.example.dsulauncher");
         infoLine(about, "Канал", "pova-dsu-manager-redesign");
         content.addView(about);
@@ -315,6 +315,27 @@ public class MainActivity extends Activity {
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(width), 1));
         return v;
     }
+    private void checkRootAccess() {
+        if (rootStatus == null) return;
+        rootStatus.setText("ПРОВЕРКА…");
+        new Thread(() -> {
+            boolean granted = false;
+            try {
+                Process process = Runtime.getRuntime().exec(new String[]{"su", "-c", "id"});
+                int result = process.waitFor();
+                granted = result == 0;
+            } catch (Exception ignored) {
+                granted = false;
+            }
+            final boolean hasRoot = granted;
+            runOnUiThread(() -> {
+                if (rootStatus != null) {
+                    rootStatus.setText(hasRoot ? "ROOT ДОСТУПЕН" : "ROOT НЕ ПРЕДОСТАВЛЕН");
+                }
+            });
+        }).start();
+    }
+
     private void openGsi() {
         startActivity(new Intent(this, GsiRepositoryActivity.class));
     }
