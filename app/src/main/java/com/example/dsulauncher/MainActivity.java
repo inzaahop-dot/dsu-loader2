@@ -2,8 +2,11 @@ package com.example.dsulauncher;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -13,115 +16,292 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.DynamicColors;
 
 public class MainActivity extends Activity {
+    private final int bg = Color.rgb(9, 14, 27);
+    private final int panel = Color.rgb(19, 28, 48);
+    private final int panel2 = Color.rgb(24, 38, 67);
+    private final int blue = Color.rgb(74, 145, 255);
+    private final int muted = Color.rgb(163, 179, 207);
+    private LinearLayout root;
+    private LinearLayout content;
+    private String current = "home";
+
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         DynamicColors.applyToActivityIfAvailable(this);
-        setContentView(buildPage());
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        getWindow().getDecorView().setSystemUiVisibility(0);
+        buildShell();
+        showPage("home");
     }
 
-    private View buildPage() {
+    private void buildShell() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(bg);
         ScrollView scroll = new ScrollView(this);
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(24), dp(20), dp(28));
-        scroll.addView(page);
-
-        TextView eyebrow = text("TECNO POVA 5 • MT6789", 12, false);
-        page.addView(eyebrow);
-        TextView title = text("POVA DSU Manager", 29, true);
-        title.setPadding(0, dp(5), 0, dp(3));
-        page.addView(title);
-        TextView sub = text("GSI library, DSU tools and Linux VM workspace", 14, false);
-        page.addView(sub);
-
-        page.addView(space(18));
-        LinearLayout hero = card();
-        TextView heroTitle = text("Вторичная Android-система", 19, true);
-        hero.addView(heroTitle);
-        TextView heroBody = text("Подбирай GSI по версии Android, смотри сведения о сборке и загружай оригинальный образ. Основная HiOS остаётся отдельной системой.", 14, false);
-        heroBody.setPadding(0, dp(7), 0, dp(12));
-        hero.addView(heroBody);
-        hero.addView(button("Открыть библиотеку GSI", true, v ->
-                startActivity(new Intent(this, GsiRepositoryActivity.class))));
-        page.addView(wrap(hero));
-
-        page.addView(sectionLabel("РАЗДЕЛЫ"));
-        LinearLayout gsi = card();
-        gsi.addView(text("GSI Library", 18, true));
-        gsi.addView(text("Единый каталог Android 13–17, страницы версий, релизы и загрузки из GitHub.", 13, false));
-        gsi.addView(button("Каталог образов", false, v ->
-                startActivity(new Intent(this, GsiRepositoryActivity.class))));
-        page.addView(wrap(gsi));
-
-        LinearLayout vm = card();
-        vm.addView(text("Linux Virtual Machine", 18, true));
-        vm.addView(text("Планируемый модуль отдельной Linux VM с собственным ядром и виртуальным диском. Аппаратное ускорение KVM на MT6789 ещё нужно проверить.", 13, false));
-        MaterialButton vmButton = button("Проверка совместимости — скоро", false, v -> {});
-        vmButton.setEnabled(false);
-        vm.addView(vmButton);
-        page.addView(wrap(vm));
-
-        LinearLayout device = card();
-        device.addView(text("Устройство", 18, true));
-        addInfo(device, "Модель", "TECNO POVA 5 (TECNO-LH7n)");
-        addInfo(device, "Платформа", "MediaTek Helio G99 / MT6789");
-        addInfo(device, "Текущая система", "Android 14 • HiOS 14");
-        addInfo(device, "Архитектура", "arm64-v8a • Treble • Dynamic partitions");
-        page.addView(wrap(device));
-
-        LinearLayout safety = card();
-        safety.addView(text("Перед установкой", 17, true));
-        safety.addView(text("Загрузка не устанавливает GSI автоматически. Проверяй архитектуру, разметку, VNDK и требования автора. Не используй образ только потому, что он отображается в каталоге.", 13, false));
-        page.addView(wrap(safety));
-
-        TextView footer = text("POVA DSU Manager • версия 1.3.0", 12, false);
-        footer.setPadding(dp(4), dp(14), dp(4), 0);
-        page.addView(footer);
-        return scroll;
+        scroll.setFillViewport(true);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(18), dp(18), dp(18), dp(20));
+        scroll.addView(content);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(bottomNav(), new LinearLayout.LayoutParams(-1, -2));
+        setContentView(root);
     }
 
-    private TextView text(String value, int size, boolean bold) {
+    private void showPage(String page) {
+        current = page;
+        content.removeAllViews();
+        if ("home".equals(page)) homePage();
+        else if ("downloads".equals(page)) downloadsPage();
+        else if ("profile".equals(page)) profilePage();
+        else settingsPage();
+    }
+
+    private void homePage() {
+        TextView brand = label("POVA DSU MANAGER", 12, true, blue);
+        content.addView(brand);
+        TextView title = label("Твоя система.\nТвои правила.", 30, true, Color.WHITE);
+        title.setPadding(0, dp(7), 0, dp(4));
+        content.addView(title);
+        content.addView(label("Инструменты для GSI на TECNO POVA 5", 14, false, muted));
+        content.addView(space(18));
+
+        LinearLayout hero = panelCard(true);
+        hero.addView(label("TECNO POVA 5  /  MT6789", 12, true, Color.rgb(150, 195, 255)));
+        TextView heroTitle = label("Управление GSI", 23, true, Color.WHITE);
+        heroTitle.setPadding(0, dp(7), 0, dp(4));
+        hero.addView(heroTitle);
+        hero.addView(label("Каталог Android-образов, информация об устройстве и проверка готовности функций.", 14, false, Color.rgb(202, 216, 240)));
+        hero.addView(actionButton("Открыть библиотеку", true, v -> openGsi()));
+        content.addView(hero);
+
+        section("БЫСТРЫЙ ДОСТУП");
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.addView(tile("▦", "Библиотека GSI", "Android 13–17", () -> openGsi()), new LinearLayout.LayoutParams(0, -2, 1));
+        row1.addView(spaceWidth(10));
+        row1.addView(tile("⌁", "Загрузки", "Образы и файлы", () -> showPage("downloads")), new LinearLayout.LayoutParams(0, -2, 1));
+        content.addView(row1);
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.addView(tile("◇", "Linux VM", "Модуль в разработке", () -> showPage("settings")), new LinearLayout.LayoutParams(0, -2, 1));
+        row2.addView(spaceWidth(10));
+        row2.addView(tile("⚙", "Настройки", "Параметры приложения", () -> showPage("settings")), new LinearLayout.LayoutParams(0, -2, 1));
+        content.addView(row2);
+
+        section("СОСТОЯНИЕ УСТРОЙСТВА");
+        LinearLayout device = panelCard(false);
+        infoLine(device, "Модель", "TECNO-LH7n / POVA 5");
+        infoLine(device, "Платформа", "MediaTek Helio G99");
+        infoLine(device, "Android", "14 • HiOS 14");
+        infoLine(device, "Архитектура", "arm64-v8a");
+        infoLine(device, "Treble / Dynamic partitions", "Поддерживаются");
+        content.addView(device);
+
+        section("ПРОВЕРКА ФУНКЦИЙ");
+        LinearLayout checks = panelCard(false);
+        statusLine(checks, "Каталог GSI и страницы проектов", "ДОСТУПНО", true);
+        statusLine(checks, "Загрузка релизов GitHub", "ДОСТУПНО", true);
+        statusLine(checks, "Профиль устройства", "ИНФОРМАЦИЯ", true);
+        statusLine(checks, "Управление Root внутри GSI", "НЕ ПОДКЛЮЧЕНО", false);
+        statusLine(checks, "Linux VM с собственным ядром", "В РАЗРАБОТКЕ", false);
+        statusLine(checks, "Встроенная установка Incy VPN", "НЕ ПОДКЛЮЧЕНО", false);
+        TextView note = label("Важно: пункты «не подключено» и «в разработке» пока не являются рабочими функциями. Наличие пункта в меню не означает, что он разблокирован.", 12, false, muted);
+        note.setPadding(0, dp(10), 0, 0);
+        checks.addView(note);
+        content.addView(checks);
+        content.addView(label("POVA DSU Manager • 1.4.0", 11, false, muted));
+    }
+
+    private void downloadsPage() {
+        pageHeader("Загрузки", "Открывай каталог GSI, чтобы выбрать проект и перейти к доступным релизам.");
+        LinearLayout c = panelCard(false);
+        c.addView(label("Каталог образов", 19, true, Color.WHITE));
+        c.addView(label("Сборки Android 13–17. Наличие конкретного ARM64-образа зависит от релизов проекта.", 13, false, muted));
+        c.addView(actionButton("Перейти к каталогу GSI", true, v -> openGsi()));
+        content.addView(c);
+        LinearLayout d = panelCard(false);
+        d.addView(label("Где искать файлы", 17, true, Color.WHITE));
+        d.addView(label("После загрузки через Android DownloadManager файлы обычно находятся в системной папке «Загрузки». Проверяй имя и размер образа перед использованием.", 13, false, muted));
+        content.addView(d);
+    }
+
+    private void profilePage() {
+        pageHeader("Профиль устройства", "Сведения о конфигурации, для которой подготовлен интерфейс приложения.");
+        LinearLayout c = panelCard(false);
+        infoLine(c, "Устройство", "TECNO POVA 5");
+        infoLine(c, "Код модели", "TECNO-LH7n");
+        infoLine(c, "Чипсет", "MT6789 / Helio G99");
+        infoLine(c, "Система", "Android 14 / HiOS 14");
+        infoLine(c, "ABI", "arm64-v8a");
+        infoLine(c, "Dynamic partitions", "Да");
+        infoLine(c, "DSU", "Поддержка предусмотрена системой");
+        content.addView(c);
+        LinearLayout n = panelCard(false);
+        n.addView(label("Совместимость GSI", 17, true, Color.WHITE));
+        n.addView(label("Даже если образ доступен в каталоге, его совместимость с конкретными модемом, Wi‑Fi, камерой и датчиками не гарантируется. Начинай только с образов, рассчитанных на ARM64 и Treble.", 13, false, muted));
+        content.addView(n);
+    }
+
+    private void settingsPage() {
+        pageHeader("Настройки", "Здесь собраны текущие ограничения и проверки перед использованием.");
+        LinearLayout c = panelCard(false);
+        c.addView(label("Доступ к Root", 18, true, Color.WHITE));
+        c.addView(label("Приложение пока не управляет Root в гостевой GSI. Сам переключатель не выдаёт Root: нужен совместимый root-менеджер, установленный и настроенный отдельно.", 13, false, muted));
+        c.addView(label("Статус: не подключено", 12, true, Color.rgb(255, 190, 105)));
+        content.addView(c);
+        LinearLayout vm = panelCard(false);
+        vm.addView(label("Linux Virtual Machine", 18, true, Color.WHITE));
+        vm.addView(label("Полноценная VM с отдельным ядром ещё не реализована. Для аппаратного ускорения потребуется отдельно подтвердить поддержку KVM на устройстве.", 13, false, muted));
+        vm.addView(label("Статус: в разработке", 12, true, Color.rgb(255, 190, 105)));
+        content.addView(vm);
+        LinearLayout vpn = panelCard(false);
+        vpn.addView(label("Incy VPN", 18, true, Color.WHITE));
+        vpn.addView(label("Приложение VPN не встроено в GSI. Его следует устанавливать отдельно из официального источника внутри запущенной системы.", 13, false, muted));
+        content.addView(vpn);
+        LinearLayout about = panelCard(false);
+        about.addView(label("О приложении", 17, true, Color.WHITE));
+        infoLine(about, "Версия", "1.4.0");
+        infoLine(about, "Пакет", "com.example.dsulauncher");
+        infoLine(about, "Канал", "pova-dsu-manager-redesign");
+        content.addView(about);
+    }
+
+    private void pageHeader(String title, String subtitle) {
+        content.addView(label("POVA DSU MANAGER", 12, true, blue));
+        TextView t = label(title, 28, true, Color.WHITE);
+        t.setPadding(0, dp(7), 0, dp(5));
+        content.addView(t);
+        content.addView(label(subtitle, 14, false, muted));
+        content.addView(space(16));
+    }
+
+    private LinearLayout bottomNav() {
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setGravity(Gravity.CENTER);
+        nav.setPadding(dp(7), dp(8), dp(7), dp(8));
+        nav.setBackgroundColor(Color.rgb(14, 22, 39));
+        nav.addView(navItem("⌂", "Главная", "home"), new LinearLayout.LayoutParams(0, dp(58), 1));
+        nav.addView(navItem("↓", "Загрузки", "downloads"), new LinearLayout.LayoutParams(0, dp(58), 1));
+        nav.addView(navItem("◉", "Профиль", "profile"), new LinearLayout.LayoutParams(0, dp(58), 1));
+        nav.addView(navItem("⚙", "Настройки", "settings"), new LinearLayout.LayoutParams(0, dp(58), 1));
+        return nav;
+    }
+
+    private View navItem(String glyph, String name, String page) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        TextView g = label(glyph, 21, true, current.equals(page) ? blue : muted);
+        TextView t = label(name, 10, current.equals(page), current.equals(page) ? Color.WHITE : muted);
+        item.addView(g); item.addView(t);
+        item.setOnClickListener(v -> showPage(page));
+        return item;
+    }
+
+    private View tile(String glyph, String title, String desc, Runnable click) {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(14), dp(15), dp(12), dp(14));
+        body.addView(label(glyph, 25, true, blue));
+        TextView t = label(title, 15, true, Color.WHITE);
+        t.setPadding(0, dp(7), 0, dp(3));
+        body.addView(t);
+        body.addView(label(desc, 11, false, muted));
+        MaterialCardView card = cardView(false);
+        card.addView(body);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, dp(5), 0, dp(5));
+        card.setLayoutParams(p);
+        card.setOnClickListener(v -> click.run());
+        return card;
+    }
+
+    private LinearLayout panelCard(boolean gradient) {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(17), dp(16), dp(17), dp(17));
+        MaterialCardView card = cardView(gradient);
+        card.addView(body);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, dp(5), 0, dp(7));
+        card.setLayoutParams(p);
+        body.setTag(card);
+        return body;
+    }
+
+    private MaterialCardView cardView(boolean gradient) {
+        MaterialCardView c = new MaterialCardView(this);
+        c.setRadius(dp(21));
+        c.setCardElevation(0);
+        c.setStrokeWidth(dp(1));
+        c.setStrokeColor(Color.rgb(43, 62, 96));
+        c.setCardBackgroundColor(gradient ? panel2 : panel);
+        return c;
+    }
+
+    private MaterialButton actionButton(String title, boolean primary, View.OnClickListener click) {
+        MaterialButton b = new MaterialButton(this);
+        b.setText(title); b.setAllCaps(false); b.setCornerRadius(dp(14));
+        b.setTextColor(Color.WHITE);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary ? Color.rgb(42, 111, 230) : Color.rgb(39, 57, 88)));
+        b.setOnClickListener(click);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(13); b.setLayoutParams(p);
+        return b;
+    }
+
+    private TextView label(String value, int size, boolean bold, int color) {
         TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextSize(size);
+        t.setText(value); t.setTextSize(size); t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return t;
     }
-    private LinearLayout card() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(dp(16), dp(15), dp(16), dp(16));
-        return l;
+
+    private void section(String value) {
+        TextView t = label(value, 11, true, muted);
+        t.setPadding(dp(3), dp(18), 0, dp(7));
+        content.addView(t);
     }
-    private View wrap(View child) {
-        MaterialCardView c = new MaterialCardView(this);
-        c.setRadius(dp(20));
-        c.setCardElevation(dp(1));
-        c.setUseCompatPadding(true);
-        c.addView(child);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.setMargins(0, dp(6), 0, dp(8));
-        c.setLayoutParams(p);
-        return c;
+
+    private void infoLine(LinearLayout parent, String key, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView k = label(key, 12, false, muted);
+        TextView v = label(value, 12, true, Color.WHITE);
+        v.setGravity(Gravity.RIGHT);
+        row.addView(k, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
+        row.setPadding(0, dp(8), 0, dp(8));
+        parent.addView(row);
     }
-    private MaterialButton button(String label, boolean primary, View.OnClickListener click) {
-        MaterialButton b = new MaterialButton(this);
-        b.setText(label); b.setAllCaps(false); b.setOnClickListener(click);
-        if (!primary) b.setStrokeWidth(dp(1));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.topMargin = dp(10); b.setLayoutParams(p);
-        return b;
+
+    private void statusLine(LinearLayout parent, String title, String status, boolean ready) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, dp(7), 0, dp(7));
+        row.addView(label(title, 13, true, Color.WHITE));
+        row.addView(label(status, 10, true, ready ? Color.rgb(105, 213, 160) : Color.rgb(255, 190, 105)));
+        parent.addView(row);
     }
-    private TextView sectionLabel(String s) {
-        TextView t = text(s, 12, true);
-        t.setPadding(dp(3), dp(16), 0, dp(5));
-        return t;
+
+    private View space(int height) {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(1, dp(height)));
+        return v;
     }
-    private void addInfo(LinearLayout l, String k, String v) {
-        TextView t = text(k + "   " + v, 13, false);
-        t.setPadding(0, dp(5), 0, dp(2)); l.addView(t);
+    private View spaceWidth(int width) {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(width), 1));
+        return v;
     }
-    private View space(int h) { View v = new View(this); v.setLayoutParams(new LinearLayout.LayoutParams(1, dp(h))); return v; }
+    private void openGsi() {
+        startActivity(new Intent(this, GsiRepositoryActivity.class));
+    }
 }
